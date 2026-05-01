@@ -1,0 +1,466 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Texas Hold'em Hand Trainer</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;}
+body{background:#1a1a2e;font-family:'Georgia',serif;min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;padding:20px 10px 30px;}
+h1{color:#f1c40f;font-size:1.3rem;letter-spacing:0.12em;text-transform:uppercase;margin-bottom:18px;text-shadow:0 2px 8px #0008;}
+
+/* ── Table ── */
+#table-wrap{position:relative;width:620px;height:420px;margin-bottom:18px;}
+#felt{position:absolute;inset:0;}
+
+/* ── Dealer ── */
+#dealer-wrap{position:absolute;top:-10px;left:50%;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;z-index:10;}
+.char-label{color:#f1c40f;font-size:10px;font-weight:700;letter-spacing:0.08em;margin-top:3px;text-transform:uppercase;text-shadow:0 1px 4px #0008;}
+
+/* ── Players ── */
+#p1-wrap{position:absolute;bottom:0px;left:30px;display:flex;flex-direction:column;align-items:center;z-index:10;}
+#p2-wrap{position:absolute;bottom:0px;right:30px;display:flex;flex-direction:column;align-items:center;z-index:10;}
+.player-hand{display:flex;gap:6px;margin-top:6px;}
+
+/* ── Board cards ── */
+#board-wrap{position:absolute;top:50%;left:50%;transform:translate(-50%,-58%);display:flex;gap:8px;z-index:8;}
+
+/* ── Playing cards ── */
+.card{width:62px;height:90px;background:#fff;border-radius:7px;border:2px solid #ccc;display:flex;flex-direction:column;padding:4px 5px;position:relative;box-shadow:0 3px 10px #0006;flex-shrink:0;}
+.card.board-card{border:2.5px solid #378ADD;box-shadow:0 0 10px #378ADD66,0 3px 10px #0006;}
+.card.board-used{border:2.5px solid #378ADD;box-shadow:0 0 14px #378ADDaa,0 3px 10px #0006;}
+.card.board-unused{border:2px solid #888;box-shadow:0 2px 6px #0004;}
+.card.hole-used{border:2.5px solid #f1c40f;box-shadow:0 0 12px #f1c40f88,0 3px 10px #0006;}
+.card .corner{display:flex;flex-direction:column;align-items:center;line-height:1;}
+.card .corner.tl{position:absolute;top:4px;left:5px;}
+.card .corner.br{position:absolute;bottom:4px;right:5px;transform:rotate(180deg);}
+.card .c-rank{font-size:14px;font-weight:700;font-family:'Georgia',serif;}
+.card .c-suit{font-size:12px;line-height:1;}
+.card .center-suit{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);font-size:26px;opacity:0.15;}
+.card.red .c-rank,.card.red .c-suit,.card.red .center-suit{color:#c0392b;}
+.card.black .c-rank,.card.black .c-suit,.card.black .center-suit{color:#1a1a2e;}
+.card.sm{width:50px;height:70px;}
+.card.sm .c-rank{font-size:12px;}
+.card.sm .c-suit{font-size:10px;}
+.card.sm .center-suit{font-size:20px;}
+
+/* ── UI Panel ── */
+#ui{width:620px;max-width:100%;}
+.score-row{display:flex;gap:16px;align-items:center;margin-bottom:10px;}
+.sc{font-size:12px;color:#888;font-family:sans-serif;}
+.sc span{color:#e0e0e0;font-weight:600;}
+.info-btn{margin-left:auto;width:30px;height:30px;border-radius:50%;background:#222;color:#f1c40f;border:1.5px solid #f1c40f66;font-size:14px;font-weight:700;cursor:pointer;font-family:sans-serif;}
+.info-btn:hover{background:#2a2200;}
+.guess-row{display:flex;gap:8px;margin-bottom:10px;}
+.gbtn{flex:1;padding:11px 6px;border-radius:10px;border:1.5px solid #333;background:#111;color:#aaa;font-size:13px;font-weight:600;cursor:pointer;font-family:sans-serif;transition:all .15s;}
+.gbtn:hover:not(:disabled){background:#1e1e1e;border-color:#555;color:#fff;}
+.gbtn.correct{background:#0d3d1a;border-color:#2ecc71;color:#2ecc71;}
+.gbtn.wrong{background:#3d0d0d;border-color:#e74c3c;color:#e74c3c;}
+.gbtn.reveal{background:#2a2000;border-color:#f1c40f;color:#f1c40f;}
+.gbtn:disabled{pointer-events:none;}
+.result-box{background:#0d0d0d;border:1px solid #2a2a2a;border-radius:10px;padding:12px 14px;color:#ccc;font-size:12px;line-height:1.7;margin-bottom:10px;font-family:sans-serif;}
+.result-box h3{font-size:14px;font-weight:600;margin-bottom:6px;color:#fff;}
+.winner-lbl{color:#f1c40f;font-weight:700;}
+.hand-name{display:inline-block;background:#1a1400;color:#f1c40f;border:1px solid #f1c40f44;border-radius:4px;padding:1px 8px;font-size:11px;font-weight:600;margin-right:5px;}
+.mini-row{display:flex;gap:4px;margin:5px 0 3px;flex-wrap:wrap;}
+.mc{width:32px;height:44px;background:#fff;border-radius:4px;padding:2px 3px;display:flex;flex-direction:column;position:relative;box-shadow:0 1px 4px #0005;}
+.mc .corner{line-height:1;}
+.mc .c-rank{font-size:10px;font-weight:700;font-family:Georgia,serif;}
+.mc .c-suit{font-size:9px;}
+.mc.red .c-rank,.mc.red .c-suit{color:#c0392b;}
+.mc.black .c-rank,.mc.black .c-suit{color:#1a1a2e;}
+.mc.bused{border:2px solid #378ADD;box-shadow:0 0 6px #378ADD88;}
+.ctrl-row{display:flex;gap:8px;}
+.btn{padding:10px 22px;border-radius:9px;border:none;font-size:13px;font-weight:600;cursor:pointer;font-family:sans-serif;}
+.btn-primary{background:#f1c40f;color:#111;}
+.btn-secondary{background:#1e1e1e;color:#bbb;border:1px solid #333;}
+.btn:hover{opacity:0.85;}
+.loading{color:#888;font-size:13px;font-family:sans-serif;padding:10px 0;}
+
+/* ── Modals ── */
+.modal{display:none;background:#0a0a0a;border:1px solid #2a2a2a;border-radius:14px;padding:16px;margin-top:10px;font-family:sans-serif;}
+.modal.open{display:block;}
+.modal h3{font-size:14px;font-weight:600;color:#f1c40f;margin-bottom:10px;}
+.hand-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px;}
+.hand-item{background:#141414;border-radius:8px;padding:8px 10px;border:1px solid #222;}
+.hand-item .hrank{font-size:12px;font-weight:600;color:#f1c40f;}
+.hand-item .hdesc{font-size:11px;color:#777;margin-top:2px;}
+.hand-item .hex{font-size:10px;color:#444;margin-top:1px;}
+.slot-row{display:flex;gap:8px;align-items:center;margin-bottom:8px;}
+.slot-lbl{color:#666;font-size:11px;width:65px;flex-shrink:0;}
+.slot-cards{display:flex;gap:4px;}
+.slot-c{width:36px;height:48px;border-radius:5px;border:1.5px dashed #333;display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:700;cursor:pointer;background:#111;color:#444;font-family:Georgia,serif;}
+.slot-c.filled{border-style:solid;border-color:#f1c40f;background:#fff;}
+.slot-c.filled.red{color:#c0392b;}.slot-c.filled.black{color:#1a1a2e;}
+.slot-c.active{border-color:#378ADD;background:rgba(55,138,221,.12);color:#378ADD;}
+.cp-grid{display:grid;grid-template-columns:repeat(8,1fr);gap:3px;margin:6px 0 10px;}
+.cp-c{padding:4px 2px;border-radius:3px;border:1px solid #222;background:#111;color:#bbb;font-size:10px;text-align:center;cursor:pointer;font-weight:700;font-family:Georgia,serif;}
+.cp-c.red{color:#e74c3c;}.cp-c:hover:not(.used){border-color:#f1c40f;}
+.cp-c.used{opacity:0.2;cursor:not-allowed;}
+.modal-btns{display:flex;gap:8px;margin-top:4px;}
+.btn-cancel{background:#1e1e1e;color:#aaa;border:1px solid #333;border-radius:7px;padding:7px 14px;font-size:12px;cursor:pointer;font-family:sans-serif;}
+
+/* ── Dealer animation ── */
+@keyframes bob{0%,100%{transform:translateY(0);}50%{transform:translateY(-4px);}}
+@keyframes wave{0%,100%{transform:rotate(0deg);}30%{transform:rotate(14deg);}70%{transform:rotate(-10deg);}}
+.d-body{animation:bob 2.2s ease-in-out infinite;}
+.d-arm{transform-origin:44px 28px;animation:wave 2.2s ease-in-out infinite;}
+</style>
+</head>
+<body>
+<h1>Texas Hold'em Hand Trainer</h1>
+
+<div id="table-wrap">
+  <canvas id="felt" width="620" height="420"></canvas>
+
+  <!-- Dealer -->
+  <div id="dealer-wrap">
+    <svg width="60" height="78" viewBox="0 0 60 78" xmlns="http://www.w3.org/2000/svg">
+      <g class="d-body">
+        <!-- hat -->
+        <rect x="12" y="3" width="36" height="8" rx="4" fill="#111155" stroke="#0a0a44" stroke-width="0.8"/>
+        <rect x="16" y="7" width="28" height="5" rx="2" fill="#1a1a7e"/>
+        <rect x="8" y="10" width="44" height="4" rx="2" fill="#111155"/>
+        <!-- head -->
+        <circle cx="30" cy="20" r="11" fill="#f5c87a" stroke="#c8934a" stroke-width="1.2"/>
+        <!-- eyes -->
+        <circle cx="26" cy="19" r="2" fill="#2c1a00"/>
+        <circle cx="34" cy="19" r="2" fill="#2c1a00"/>
+        <circle cx="26.7" cy="18.3" r="0.7" fill="#fff" opacity="0.7"/>
+        <circle cx="34.7" cy="18.3" r="0.7" fill="#fff" opacity="0.7"/>
+        <!-- smile -->
+        <path d="M25 23.5 Q30 27 35 23.5" fill="none" stroke="#c8934a" stroke-width="1.2" stroke-linecap="round"/>
+        <!-- body -->
+        <rect x="18" y="30" width="24" height="22" rx="4" fill="#111155" stroke="#0a0a44" stroke-width="0.8"/>
+        <!-- tie -->
+        <polygon points="30,32 33,37 30,46 27,37" fill="#f1c40f" opacity="0.85"/>
+        <!-- left arm static -->
+        <rect x="10" y="30" width="8" height="16" rx="3" fill="#111155"/>
+        <ellipse cx="14" cy="47" rx="4" ry="3.5" fill="#f5c87a" stroke="#c8934a" stroke-width="0.8"/>
+        <!-- right arm waving -->
+        <g class="d-arm">
+          <rect x="42" y="28" width="8" height="16" rx="3" fill="#111155"/>
+          <ellipse cx="46" cy="45" rx="4" ry="3.5" fill="#f5c87a" stroke="#c8934a" stroke-width="0.8"/>
+        </g>
+        <!-- legs -->
+        <rect x="20" y="52" width="9" height="14" rx="3" fill="#111155"/>
+        <rect x="31" y="52" width="9" height="14" rx="3" fill="#111155"/>
+        <rect x="20" y="62" width="9" height="6" rx="2" fill="#0a0a44"/>
+        <rect x="31" y="62" width="9" height="6" rx="2" fill="#0a0a44"/>
+      </g>
+    </svg>
+    <div class="char-label">Dealer</div>
+  </div>
+
+  <!-- Player 1 (bottom left) -->
+  <div id="p1-wrap">
+    <svg width="50" height="62" viewBox="0 0 50 62" xmlns="http://www.w3.org/2000/svg">
+      <circle cx="25" cy="11" r="9" fill="#5dade2" stroke="#2e86c1" stroke-width="1"/>
+      <circle cx="21" cy="10" r="1.8" fill="#1a1a2e"/><circle cx="29" cy="10" r="1.8" fill="#1a1a2e"/>
+      <circle cx="21.6" cy="9.4" r="0.6" fill="#fff" opacity="0.7"/><circle cx="29.6" cy="9.4" r="0.6" fill="#fff" opacity="0.7"/>
+      <path d="M20 14.5 Q25 17.5 30 14.5" fill="none" stroke="#2e86c1" stroke-width="1" stroke-linecap="round"/>
+      <rect x="15" y="19" width="20" height="17" rx="4" fill="#1a4a7a" stroke="#0d3060" stroke-width="0.8"/>
+      <rect x="18" y="20.5" width="14" height="2.5" rx="1" fill="#5dade2" opacity="0.6"/>
+      <rect x="17" y="36" width="8" height="14" rx="3" fill="#1a4a7a"/><rect x="25" y="36" width="8" height="14" rx="3" fill="#1a4a7a"/>
+      <rect x="7" y="19" width="7" height="14" rx="3" fill="#1a4a7a"/><rect x="36" y="19" width="7" height="14" rx="3" fill="#1a4a7a"/>
+      <ellipse cx="10.5" cy="34" rx="3.5" ry="3.2" fill="#5dade2" stroke="#2e86c1" stroke-width="0.8"/>
+      <ellipse cx="39.5" cy="34" rx="3.5" ry="3.2" fill="#5dade2" stroke="#2e86c1" stroke-width="0.8"/>
+    </svg>
+    <div class="char-label" style="color:#5dade2;">Player 1</div>
+    <div class="player-hand" id="ph1"></div>
+  </div>
+
+  <!-- Player 2 (bottom right) -->
+  <div id="p2-wrap">
+    <svg width="50" height="62" viewBox="0 0 50 62" xmlns="http://www.w3.org/2000/svg">
+      <circle cx="25" cy="11" r="9" fill="#58d68d" stroke="#28b463" stroke-width="1"/>
+      <circle cx="21" cy="10" r="1.8" fill="#1a1a2e"/><circle cx="29" cy="10" r="1.8" fill="#1a1a2e"/>
+      <circle cx="21.6" cy="9.4" r="0.6" fill="#fff" opacity="0.7"/><circle cx="29.6" cy="9.4" r="0.6" fill="#fff" opacity="0.7"/>
+      <path d="M20 14.5 Q25 17.5 30 14.5" fill="none" stroke="#28b463" stroke-width="1" stroke-linecap="round"/>
+      <rect x="15" y="19" width="20" height="17" rx="4" fill="#1a5a2a" stroke="#0d3a1a" stroke-width="0.8"/>
+      <rect x="18" y="20.5" width="14" height="2.5" rx="1" fill="#58d68d" opacity="0.6"/>
+      <rect x="17" y="36" width="8" height="14" rx="3" fill="#1a5a2a"/><rect x="25" y="36" width="8" height="14" rx="3" fill="#1a5a2a"/>
+      <rect x="7" y="19" width="7" height="14" rx="3" fill="#1a5a2a"/><rect x="36" y="19" width="7" height="14" rx="3" fill="#1a5a2a"/>
+      <ellipse cx="10.5" cy="34" rx="3.5" ry="3.2" fill="#58d68d" stroke="#28b463" stroke-width="0.8"/>
+      <ellipse cx="39.5" cy="34" rx="3.5" ry="3.2" fill="#58d68d" stroke="#28b463" stroke-width="0.8"/>
+    </svg>
+    <div class="char-label" style="color:#58d68d;">Player 2</div>
+    <div class="player-hand" id="ph2"></div>
+  </div>
+
+  <!-- Board cards -->
+  <div id="board-wrap"></div>
+</div>
+
+<!-- UI -->
+<div id="ui">
+  <div id="loading" class="loading">Loading poker engine…</div>
+  <div id="game-ui" style="display:none;">
+    <div class="score-row">
+      <div class="sc">Correct: <span id="sc-c">0</span></div>
+      <div class="sc">Wrong: <span id="sc-w">0</span></div>
+      <div class="sc">Rounds: <span id="sc-r">0</span></div>
+      <button class="info-btn" onclick="toggleInfo()">?</button>
+    </div>
+    <div class="guess-row">
+      <button class="gbtn" id="gb1" onclick="guess(1)">Player 1 wins</button>
+      <button class="gbtn" id="gb0" onclick="guess(0)">Split (chop)</button>
+      <button class="gbtn" id="gb2" onclick="guess(2)">Player 2 wins</button>
+    </div>
+    <div id="result-area"></div>
+    <div class="ctrl-row">
+      <button class="btn btn-primary" onclick="newRound()">New round</button>
+      <button class="btn btn-secondary" onclick="openCustom()">Custom setup</button>
+    </div>
+  </div>
+
+  <!-- Hand rankings modal -->
+  <div class="modal" id="info-modal">
+    <h3>Texas Hold'em Hand Rankings</h3>
+    <div class="hand-grid">
+      <div class="hand-item"><div class="hrank">1. Royal flush</div><div class="hdesc">A K Q J 10 same suit</div></div>
+      <div class="hand-item"><div class="hrank">2. Straight flush</div><div class="hdesc">5 consecutive same suit</div></div>
+      <div class="hand-item"><div class="hrank">3. Four of a kind</div><div class="hdesc">Four same rank</div></div>
+      <div class="hand-item"><div class="hrank">4. Full house</div><div class="hdesc">Three of a kind + pair</div></div>
+      <div class="hand-item"><div class="hrank">5. Flush</div><div class="hdesc">5 same suit any rank</div></div>
+      <div class="hand-item"><div class="hrank">6. Straight</div><div class="hdesc">5 consecutive any suit</div></div>
+      <div class="hand-item"><div class="hrank">7. Three of a kind</div><div class="hdesc">Three same rank</div></div>
+      <div class="hand-item"><div class="hrank">8. Two pair</div><div class="hdesc">Two different pairs</div></div>
+      <div class="hand-item"><div class="hrank">9. One pair</div><div class="hdesc">Two same rank</div></div>
+      <div class="hand-item"><div class="hrank">10. High card</div><div class="hdesc">No matches</div></div>
+    </div>
+    <div style="margin-top:8px;font-size:11px;color:#555;">If both players share the same best 5-card hand (including board-only), the pot is split.</div>
+    <button class="btn btn-primary" style="margin-top:10px;padding:7px 16px;font-size:12px;" onclick="toggleInfo()">Close</button>
+  </div>
+
+  <!-- Custom setup modal -->
+  <div class="modal" id="custom-modal">
+    <h3>Custom Card Setup</h3>
+    <div style="color:#555;font-size:11px;margin-bottom:10px;">Click a slot, then pick a card. Click a filled slot to clear it.</div>
+    <div class="slot-row"><div class="slot-lbl">Board (5)</div><div class="slot-cards" id="sl-board"></div></div>
+    <div class="slot-row"><div class="slot-lbl">Player 1</div><div class="slot-cards" id="sl-h1"></div></div>
+    <div class="slot-row"><div class="slot-lbl">Player 2</div><div class="slot-cards" id="sl-h2"></div></div>
+    <div style="color:#555;font-size:11px;margin-top:8px;margin-bottom:3px;">Pick a card:</div>
+    <div class="cp-grid" id="cp-grid"></div>
+    <div class="modal-btns">
+      <button class="btn btn-primary" style="padding:7px 16px;font-size:12px;" onclick="applyCustom()">Apply</button>
+      <button class="btn-cancel" onclick="closeCustom()">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<script src="poker_logic.js"></script>
+<script>
+const SUITS_SYMBOL={'S':'♠','H':'♥','D':'♦','C':'♣'};
+const RED_SUITS=new Set(['H','D']);
+const RANKS=['2','3','4','5','6','7','7','8','9','10','J','Q','K','A'];
+const ALL_RANKS=['2','3','4','5','6','7','8','9','10','J','Q','K','A'];
+const ALL_SUITS=['S','H','D','C'];
+
+let Module=null, gameState=null, answered=false;
+let scores={c:0,w:0,r:0};
+let cSlots={board:Array(5).fill(null),h1:Array(2).fill(null),h2:Array(2).fill(null)};
+let aSlot=null;
+
+PokerModule().then(m=>{
+  Module=m;
+  document.getElementById('loading').style.display='none';
+  document.getElementById('game-ui').style.display='block';
+  drawFelt();
+  newRound();
+});
+
+function newRound(custom){
+  answered=false;
+  document.getElementById('result-area').innerHTML='';
+  ['gb1','gb0','gb2'].forEach(id=>{
+    const b=document.getElementById(id);
+    b.className='gbtn';b.disabled=false;
+  });
+  let json;
+  if(custom){
+    const keys=[];
+    for(let c of [...cSlots.board,...cSlots.h1,...cSlots.h2])
+      keys.push(c?c.rank+c.suit:'');
+    json=Module.dealCustom(JSON.stringify(keys));
+  } else {
+    json=Module.dealRandom();
+  }
+  gameState=JSON.parse(json);
+  renderBoard('initial');
+  renderHands(null);
+}
+
+function cardEl(card, extraClass='', size=''){
+  const isRed=RED_SUITS.has(card.suit);
+  const col=isRed?'red':'black';
+  const sym=SUITS_SYMBOL[card.suit];
+  const sm=size==='sm'?' sm':'';
+  return `<div class="card ${col}${sm} ${extraClass}">
+    <div class="corner tl"><div class="c-rank">${card.rank}</div><div class="c-suit">${sym}</div></div>
+    <div class="center-suit">${sym}</div>
+    <div class="corner br"><div class="c-rank">${card.rank}</div><div class="c-suit">${sym}</div></div>
+  </div>`;
+}
+
+function renderBoard(mode, usedSet){
+  const bw=document.getElementById('board-wrap');
+  bw.innerHTML='';
+  gameState.board.forEach((c,i)=>{
+    let cls='board-card';
+    if(mode==='result'){
+      cls=usedSet&&usedSet.has(i)?'board-used':'board-unused';
+    }
+    bw.innerHTML+=cardEl(c,cls);
+  });
+}
+
+function renderHands(result){
+  for(let p=1;p<=2;p++){
+    const hand=p===1?gameState.h1:gameState.h2;
+    const best=result?(p===1?result.r1:result.r2):null;
+    const usedKeys=best?new Set(best.bestCards.map(c=>c.rank+c.suit)):null;
+    const el=document.getElementById('ph'+p);
+    el.innerHTML='';
+    hand.forEach(c=>{
+      const inBest=usedKeys&&usedKeys.has(c.rank+c.suit);
+      el.innerHTML+=cardEl(c,inBest?'hole-used':'','');
+    });
+  }
+}
+
+function guess(pick){
+  if(answered)return;
+  answered=true;
+  scores.r++;
+  const res=JSON.parse(Module.evaluate());
+  const correct=pick===res.winner;
+  if(correct)scores.c++;else scores.w++;
+  updateScores();
+  ['gb1','gb0','gb2'].forEach(id=>document.getElementById(id).disabled=true);
+  const ids={1:'gb1',0:'gb0',2:'gb2'};
+  document.getElementById(ids[res.winner]).classList.add('reveal');
+  if(pick!==res.winner) document.getElementById(ids[pick]).classList.add('wrong');
+  else document.getElementById(ids[pick]).classList.add('correct');
+
+  const boardUsedSet=new Set(res.boardUsed);
+  renderBoard('result',boardUsedSet);
+  renderHands(res);
+
+  const boardKeys=new Set(gameState.board.map(c=>c.rank+c.suit));
+  function miniCard(c){
+    const col=RED_SUITS.has(c.suit)?'red':'black';
+    const sym=SUITS_SYMBOL[c.suit];
+    const fromBoard=boardKeys.has(c.rank+c.suit);
+    return`<div class="mc ${col}${fromBoard?' bused':''}">
+      <div class="corner"><div class="c-rank">${c.rank}</div><div class="c-suit">${sym}</div></div>
+    </div>`;
+  }
+
+  let html=`<div class="result-box"><h3>${correct?'✓ Correct!':'✗ Wrong'} — `;
+  if(res.winner===0) html+=`<span class="winner-lbl">Split pot (chop)</span>`;
+  else html+=`<span class="winner-lbl">Player ${res.winner} wins</span>`;
+  html+=`</h3>`;
+  html+=`<div style="margin-bottom:6px;"><span style="color:#5dade2;font-weight:600;font-size:11px;">Player 1:</span> <span class="hand-name">${res.r1.name}</span><div class="mini-row">${res.r1.bestCards.map(miniCard).join('')}</div></div>`;
+  html+=`<div><span style="color:#58d68d;font-weight:600;font-size:11px;">Player 2:</span> <span class="hand-name">${res.r2.name}</span><div class="mini-row">${res.r2.bestCards.map(miniCard).join('')}</div></div>`;
+  if(res.winner===0){
+    html+=`<div style="color:#555;font-size:11px;margin-top:6px;">Both players share the same best 5-card hand — pot is split.</div>`;
+  } else {
+    const wn=res.winner===1?res.r1.name:res.r2.name;
+    const ln=res.winner===1?res.r2.name:res.r1.name;
+    const wr=res.winner===1?res.r1.rank:res.r2.rank;
+    const lr=res.winner===1?res.r2.rank:res.r1.rank;
+    if(wr!==lr) html+=`<div style="color:#555;font-size:11px;margin-top:6px;"><span style="color:#bbb;">${wn}</span> beats <span style="color:#bbb;">${ln}</span>. Blue outline = card from board.</div>`;
+    else html+=`<div style="color:#555;font-size:11px;margin-top:6px;">Both have <span style="color:#bbb;">${wn}</span> — Player ${res.winner} wins on tiebreaker. Blue outline = card from board.</div>`;
+  }
+  html+=`</div>`;
+  document.getElementById('result-area').innerHTML=html;
+}
+
+function updateScores(){
+  document.getElementById('sc-c').textContent=scores.c;
+  document.getElementById('sc-w').textContent=scores.w;
+  document.getElementById('sc-r').textContent=scores.r;
+}
+
+function drawFelt(){
+  const cvs=document.getElementById('felt');
+  const ctx=cvs.getContext('2d');
+  const W=620,H=420,CX=W/2,CY=H/2+10;
+  ctx.clearRect(0,0,W,H);
+  // outer shadow
+  ctx.beginPath();ctx.ellipse(CX,CY,295,198,0,0,Math.PI*2);
+  ctx.fillStyle='#060606';ctx.fill();
+  // wood rail
+  ctx.beginPath();ctx.ellipse(CX,CY,288,192,0,0,Math.PI*2);
+  const wood=ctx.createRadialGradient(CX,CY,180,CX,CY,290);
+  wood.addColorStop(0,'#7a5010');wood.addColorStop(0.7,'#8B6914');wood.addColorStop(1,'#5a3a08');
+  ctx.fillStyle=wood;ctx.fill();
+  // inner rail edge
+  ctx.beginPath();ctx.ellipse(CX,CY,272,178,0,0,Math.PI*2);
+  ctx.fillStyle='#1a0d00';ctx.fill();
+  // felt base
+  ctx.beginPath();ctx.ellipse(CX,CY,265,172,0,0,Math.PI*2);
+  const felt=ctx.createRadialGradient(CX,CY-40,20,CX,CY,280);
+  felt.addColorStop(0,'#2a7a40');felt.addColorStop(0.6,'#1a6432');felt.addColorStop(1,'#0d4020');
+  ctx.fillStyle=felt;ctx.fill();
+  // felt inner line
+  ctx.beginPath();ctx.ellipse(CX,CY,240,155,0,0,Math.PI*2);
+  ctx.strokeStyle='rgba(255,255,255,0.06)';ctx.lineWidth=1;ctx.stroke();
+  // subtle center glow
+  const glow=ctx.createRadialGradient(CX,CY,0,CX,CY,120);
+  glow.addColorStop(0,'rgba(255,255,255,0.04)');glow.addColorStop(1,'rgba(255,255,255,0)');
+  ctx.beginPath();ctx.ellipse(CX,CY,265,172,0,0,Math.PI*2);
+  ctx.fillStyle=glow;ctx.fill();
+}
+
+function toggleInfo(){
+  document.getElementById('info-modal').classList.toggle('open');
+  document.getElementById('custom-modal').classList.remove('open');
+}
+function openCustom(){
+  cSlots={board:Array(5).fill(null),h1:Array(2).fill(null),h2:Array(2).fill(null)};
+  aSlot=null;renderCustom();
+  document.getElementById('custom-modal').classList.add('open');
+  document.getElementById('info-modal').classList.remove('open');
+}
+function closeCustom(){document.getElementById('custom-modal').classList.remove('open');}
+function applyCustom(){closeCustom();newRound(true);}
+
+function renderCustom(){
+  const used=new Set([...cSlots.board,...cSlots.h1,...cSlots.h2].filter(Boolean).map(c=>c.rank+c.suit));
+  function slotsHTML(arr,grp,n){
+    return arr.slice(0,n).map((c,i)=>{
+      const isActive=aSlot&&aSlot.g===grp&&aSlot.i===i;
+      if(c){
+        const col=RED_SUITS.has(c.suit)?'red':'black';
+        return`<div class="slot-c filled ${col}" onclick="clearSlot('${grp}',${i})">${c.rank}${SUITS_SYMBOL[c.suit]}</div>`;
+      }
+      return`<div class="slot-c${isActive?' active':''}" onclick="setAS('${grp}',${i})">?</div>`;
+    }).join('');
+  }
+  document.getElementById('sl-board').innerHTML=slotsHTML(cSlots.board,'board',5);
+  document.getElementById('sl-h1').innerHTML=slotsHTML(cSlots.h1,'h1',2);
+  document.getElementById('sl-h2').innerHTML=slotsHTML(cSlots.h2,'h2',2);
+  let ph='';
+  for(let r of ALL_RANKS) for(let s of ALL_SUITS){
+    const k=r+s,isRed=RED_SUITS.has(s),isUsed=used.has(k);
+    ph+=`<div class="cp-c${isRed?' red':''}${isUsed?' used':''}" onclick="pickC('${r}','${s}')">${r}${SUITS_SYMBOL[s]}</div>`;
+  }
+  document.getElementById('cp-grid').innerHTML=ph;
+}
+function setAS(g,i){aSlot={g,i};renderCustom();}
+function clearSlot(g,i){cSlots[g][i]=null;if(aSlot&&aSlot.g===g&&aSlot.i===i)aSlot=null;renderCustom();}
+function pickC(r,s){
+  if(!aSlot)return;
+  const used=new Set([...cSlots.board,...cSlots.h1,...cSlots.h2].filter(Boolean).map(c=>c.rank+c.suit));
+  if(used.has(r+s))return;
+  cSlots[aSlot.g][aSlot.i]={rank:r,suit:s};
+  const arr=cSlots[aSlot.g];
+  const next=arr.findIndex((v,j)=>j>aSlot.i&&v===null);
+  aSlot=next!==-1?{g:aSlot.g,i:next}:null;
+  renderCustom();
+}
+</script>
+</body>
+</html>
